@@ -270,10 +270,12 @@ jobs:
       - name: Import Visual Studio environment
         run: py -3 .github/ci-windows.py standard github_import_vs_env
 
+      # Keep developer warnings fatal except the newer CMake diagnostic for
+      # existing directory-level directives in Core and vendored secp256k1.
       - name: Configure Windows release build
         shell: pwsh
         run: |
-          cmake -B build -Werror=dev --preset vs2026 `
+          cmake -B build -Werror=dev -Wno-error=non-target-directive --preset vs2026 `
             "-DVCPKG_HOST_TRIPLET=x64-windows-release" `
             "-DVCPKG_TARGET_TRIPLET=x64-windows-release" `
             "-DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON" `
