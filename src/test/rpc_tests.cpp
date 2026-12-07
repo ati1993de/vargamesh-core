@@ -9,6 +9,7 @@
 #include <rpc/client.h>
 #include <rpc/server.h>
 #include <rpc/util.h>
+#include <rpc/vmesh_rate_limit.h>
 #include <test/util/common.h>
 #include <test/util/setup_common.h>
 #include <univalue.h>
@@ -85,6 +86,27 @@ UniValue RPCTestingSetup::CallRPC(std::string args)
 
 
 BOOST_FIXTURE_TEST_SUITE(rpc_tests, RPCTestingSetup)
+
+BOOST_AUTO_TEST_CASE(vmesh_rpc_rate_limit)
+{
+    VMeshRpcRateLimiter limiter;
+    const auto now = VMeshRpcRateLimiter::Time{};
+    BOOST_CHECK(limiter.Consume("pool", 100000, now));
+    limiter.Configure(2);
+    BOOST_CHECK(!limiter.Consume("pool", 5, now));
+    BOOST_CHECK(limiter.Consume("pool", 3, now));
+    BOOST_CHECK(!limiter.Consume("pool", 2, now));
+    BOOST_CHECK(limiter.Consume("pool", 1, now));
+    BOOST_CHECK(!limiter.Consume("pool", 1, now));
+    BOOST_CHECK(limiter.Consume("explorer", 4, now));
+    BOOST_CHECK(limiter.Consume("pool", 2, now + 1s));
+    BOOST_CHECK(!limiter.Consume("pool", 1, now));
+    BOOST_CHECK(limiter.Consume("pool", 4, now + 10s));
+    BOOST_CHECK(!limiter.Consume("pool", 1, now + 10s));
+    limiter.Configure(0);
+    BOOST_CHECK(limiter.Consume("pool", 100000, now));
+}
+
 
 BOOST_AUTO_TEST_CASE(rpc_namedparams)
 {

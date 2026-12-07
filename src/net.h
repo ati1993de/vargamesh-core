@@ -1081,6 +1081,8 @@ public:
     {
         ServiceFlags m_local_services = NODE_NONE;
         int m_max_automatic_connections = 0;
+        int m_vmesh_inbound_per_ip{0};
+        int m_vmesh_inbound_per_group{0};
         CClientUIInterface* uiInterface = nullptr;
         NetEventsInterface* m_msgproc = nullptr;
         BanMan* m_banman = nullptr;
@@ -1112,6 +1114,8 @@ public:
 
         m_local_services = connOptions.m_local_services;
         m_max_automatic_connections = connOptions.m_max_automatic_connections;
+        m_vmesh_inbound_per_ip = connOptions.m_vmesh_inbound_per_ip;
+        m_vmesh_inbound_per_group = connOptions.m_vmesh_inbound_per_group;
         m_max_outbound_full_relay = std::min(MAX_OUTBOUND_FULL_RELAY_CONNECTIONS, m_max_automatic_connections);
         m_max_outbound_block_relay = std::min(MAX_BLOCK_RELAY_ONLY_CONNECTIONS, m_max_automatic_connections - m_max_outbound_full_relay);
         m_max_automatic_outbound = m_max_outbound_full_relay + m_max_outbound_block_relay + m_max_feeler;
@@ -1683,6 +1687,8 @@ private:
     int m_max_feeler{MAX_FEELER_CONNECTIONS};
     int m_max_automatic_outbound;
     int m_max_inbound;
+    int m_vmesh_inbound_per_ip{0};
+    int m_vmesh_inbound_per_group{0};
 
     bool m_use_addrman_outgoing;
     CClientUIInterface* m_client_interface;

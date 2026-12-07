@@ -11,6 +11,7 @@
 #include <netaddress.h>
 #include <rpc/protocol.h>
 #include <rpc/server.h>
+#include <rpc/vmesh_rate_limit.h>
 #include <util/fs.h>
 #include <util/fs_helpers.h>
 #include <util/strencodings.h>
@@ -37,6 +38,15 @@ static std::vector<std::vector<std::string>> g_rpcauth;
 /* RPC Auth Whitelist */
 static std::map<std::string, std::set<std::string>> g_rpc_whitelist;
 static bool g_rpc_whitelist_default = false;
+static VMeshRpcRateLimiter g_vmesh_rpc_limiter;
+
+static bool ConsumeRpcBudget(HTTPRequest* req, const std::string& user, size_t cost)
+{
+    if (g_vmesh_rpc_limiter.Consume(user, cost, SteadyClock::now())) return true;
+    req->WriteHeader("Retry-After", "1");
+    req->WriteReply(HTTP_TOO_MANY_REQUESTS, "VMESH RPC rate limit exceeded");
+    return false;
+}
 
 static void JSONErrorReply(HTTPRequest* req, UniValue objError, const JSONRPCRequest& jreq)
 {
@@ -132,6 +142,9 @@ static bool HTTPReq_JSONRPC(const std::any& context, HTTPRequest* req)
         return false;
     }
 
+    // Only authenticated identities receive buckets. Malformed requests also cost one token.
+    if (!ConsumeRpcBudget(req, jreq.authUser, 1)) return false;
+
     try {
         // Parse request
         UniValue valRequest;
@@ -172,6 +185,8 @@ static bool HTTPReq_JSONRPC(const std::any& context, HTTPRequest* req)
 
         // array of requests
         } else if (valRequest.isArray()) {
+            // Charge the complete batch before executing any element.
+            if (valRequest.size() > 1 && !ConsumeRpcBudget(req, jreq.authUser, valRequest.size() - 1)) return false;
             // Check authorization for each request's method
             if (user_has_whitelist) {
                 for (unsigned int reqIdx = 0; reqIdx < valRequest.size(); reqIdx++) {
@@ -334,6 +349,7 @@ bool StartHTTPRPC(const std::any& context)
     if (!InitRPCAuthentication())
         return false;
 
+    g_vmesh_rpc_limiter.Configure(gArgs.GetIntArg("-vmeshrpcrate", 0));
     auto handle_rpc = [context](HTTPRequest* req, const std::string&) { return HTTPReq_JSONRPC(context, req); };
     RegisterHTTPHandler("/", true, handle_rpc);
     if (g_wallet_init_interface.HasWalletSupport()) {
