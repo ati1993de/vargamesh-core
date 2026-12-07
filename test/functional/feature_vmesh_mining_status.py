@@ -9,7 +9,7 @@ from test_framework.util import assert_equal
 
 class VMeshMiningStatusTest(BitcoinTestFramework):
     def set_test_params(self):
-        self.num_nodes = 1
+        self.num_nodes = 2
         self.setup_clean_chain = True
 
     def run_test(self):
@@ -29,6 +29,28 @@ class VMeshMiningStatusTest(BitcoinTestFramework):
         assert_equal(len(status["minimum_chainwork"]), 64)
 
         self.log.info("VMESH mining-status diagnostics are consistent with the chain")
+
+        self.log.info("Deep active-chain reorg emits a warning without rejecting valid work")
+        self.generate(node, 1)
+        assert_equal(node.getblockchaininfo()["initialblockdownload"], False)
+        assert_equal(self.nodes[1].getblockchaininfo()["initialblockdownload"], False)
+
+        self.disconnect_nodes(0, 1)
+        self.generate(node, 3, sync_fun=self.no_op)
+        old_tip = node.getbestblockhash()
+        self.generate(self.nodes[1], 4, sync_fun=self.no_op)
+        new_tip = self.nodes[1].getbestblockhash()
+        assert old_tip != new_tip
+
+        with node.assert_debug_log(expected_msgs=[
+            f"VMESH deep reorg: depth=3 fork_height=1 old_tip={old_tip} old_height=4",
+        ], timeout=60):
+            self.connect_nodes(0, 1)
+            self.sync_blocks()
+
+        assert_equal(node.getbestblockhash(), new_tip)
+        assert_equal(node.getblockcount(), 5)
+
 
 
 if __name__ == "__main__":

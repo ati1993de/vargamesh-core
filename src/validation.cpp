@@ -3460,6 +3460,19 @@ bool Chainstate::ActivateBestChain(BlockValidationState& state, std::shared_ptr<
             const CBlockIndex* pindexFork = m_chain.FindFork(starting_tip);
             bool still_in_ibd = m_chainman.IsInitialBlockDownload();
 
+            // Observability only: report completed deep active-chain reorganizations
+            // after initial sync. Never reject a higher-work valid chain here.
+            if (this == &m_chainman.ActiveChainstate() && !was_in_ibd && !still_in_ibd &&
+                starting_tip && pindexFork && pindexNewTip) {
+                const int depth{starting_tip->nHeight - pindexFork->nHeight};
+                if (depth >= 3) {
+                    LogWarning("VMESH deep reorg: depth=%d fork_height=%d old_tip=%s old_height=%d new_tip=%s new_height=%d",
+                               depth, pindexFork->nHeight,
+                               starting_tip->GetBlockHash().ToString(), starting_tip->nHeight,
+                               pindexNewTip->GetBlockHash().ToString(), pindexNewTip->nHeight);
+                }
+            }
+
             if (was_in_ibd && !still_in_ibd) {
                 // Active chainstate has exited IBD.
                 exited_ibd = true;
