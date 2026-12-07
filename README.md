@@ -54,16 +54,34 @@ Consensus values in [`src/kernel/chainparams.cpp`](src/kernel/chainparams.cpp) a
 
 ## Get VargaMesh Core
 
-**Upcoming v0.3.2 security update:** [Release notes](doc/release-notes/release-notes-v0.3.2.md), [network hardening](doc/vmesh-network-hardening.md), [rollout checklist](doc/release-checklist-v0.3.2.md). Until the new release is public and all checks are complete, use the existing published release below.
+### v0.3.2 — Security & Network Hardening
+
+The four v0.3.2 platform archives and both checksum manifests were built and uploaded to the release draft for tested source commit [`0c3f665`](https://github.com/ati1993de/vargamesh-core/commit/0c3f6652b9a82ab937df2f0ccf9cb839bdfd1605). Main CI, release gates, Linux/Windows packaging, native macOS smoke tests and the six-asset check passed. The macOS workflow's aggregate status reported a startup failure despite successful final jobs; see the [verification record](doc/release-checklist-v0.3.2.md). The live VPS and downgrade tests remain pending.
+
+v0.3.2 is designed as a **non-mandatory update with no intended consensus change or hard fork**. New options are disabled by default.
+
+| Feature | v0.3.2 |
+| --- | --- |
+| Native AuxPoW cache | 128 templates, 64 MiB serialized budget, monotonic 15-minute expiry, active-tip recheck |
+| Inbound peer admission | Optional per-IP and network-group connection caps |
+| RPC rate limiting | Optional per-authenticated-user token bucket, batch accounting, HTTP 429 |
+| Reorg monitoring | Warning on completed active-chain reorganizations of at least three blocks after initial sync |
+| Network safeguards | Retains BIP324, ASMap and upstream peer-management protections |
+
+[Release notes](doc/release-notes/release-notes-v0.3.2.md) · [Changelog](CHANGELOG.md) · [Network hardening](doc/vmesh-network-hardening.md) · [VPS pilot](doc/vmesh-v032-vps-pilot.md) · [Rollout checklist](doc/release-checklist-v0.3.2.md)
+
+Use the latest **published** release for ordinary production deployment; draft assets are for controlled operator testing.
 
 **Official releases:** [github.com/ati1993de/vargamesh-core/releases](https://github.com/ati1993de/vargamesh-core/releases)
 
 | Platform | Release archive |
 | --- | --- |
-| Linux x86_64 | `vargamesh-core-0.3.1-linux-x86_64.tar.gz` |
-| Windows x86_64 | `vargamesh-core-0.3.1-windows-x86_64.zip` |
-| macOS Intel x86_64 | `vargamesh-core-0.3.1-macos-x86_64.tar.gz` |
-| macOS Apple Silicon arm64 | `vargamesh-core-0.3.1-macos-arm64.tar.gz` |
+| Linux x86_64 | `vargamesh-core-VERSION-linux-x86_64.tar.gz` |
+| Windows x86_64 | `vargamesh-core-VERSION-windows-x86_64.zip` |
+| macOS Intel x86_64 | `vargamesh-core-VERSION-macos-x86_64.tar.gz` |
+| macOS Apple Silicon arm64 | `vargamesh-core-VERSION-macos-arm64.tar.gz` |
+
+Replace `VERSION` with the exact published version; v0.3.2 follows the same naming scheme.
 
 > Release archives are **available only after they appear in GitHub Releases**. Never assume an asset exists based solely on an expected filename. macOS packages can appear later than Linux/Windows because they undergo separate architecture-specific execution checks.
 
@@ -145,7 +163,7 @@ vargamesh-cli createauxblock "vm1YOUR_POOL_PAYOUT_ADDRESS"
 vargamesh-cli submitauxblock "CHILD_HEADER_HASH" "CANONICAL_AUXPOW_HEX"
 ~~~
 
-A native AuxPoW job includes `hash`, `chainid`, `previousblockhash`, `coinbasevalue`, `bits`, `height` and little-endian `target` / `_target`. The candidate cache is bounded to **128 entries**, expires work after **15 minutes** and rejects stale chain-tip work. Proofs are limited to **128 KiB**.
+A native AuxPoW job includes `hash`, `chainid`, `previousblockhash`, `coinbasevalue`, `bits`, `height` and little-endian `target` / `_target`. The candidate cache is bounded to **128 entries**, expires work after **15 minutes** and rejects stale chain-tip work. v0.3.2 adds a **64 MiB serialized-template budget**, monotonic expiry and a synchronized active-tip recheck. This budget is not an exact measurement of heap memory. Proofs are limited to **128 KiB**.
 
 **Pool compatibility:** Bitcoin pool operators must generate the VMESH-specific parent coinbase merged-mining commitment and a correctly serialized `CAuxPow` proof. The header's `fabe6d6d` marker, byte-reversed auxiliary root and tree size/nonce fields are not interchangeable with arbitrary pool defaults. The *Bitcoin parent block hash* must satisfy the VMESH child target. Valid shares and actual blocks are not guaranteed.
 
@@ -154,6 +172,8 @@ A native AuxPoW job includes `hash`, `chainid`, `previousblockhash`, `coinbaseva
 Read the [native AuxPoW integration guide](doc/native-auxpow-rpc.md), [Core release notes](doc/release-notes/release-notes-v0.3.1.md), [VMESH mining pool repository](https://github.com/ati1993de/vargamesh-ckpool) and [MiniPool project](https://github.com/ati1993de/vargamesh-minipool).
 
 ## Upgrading existing nodes
+
+For v0.3.2, start with the existing configuration and retain a consistent offline backup and all previous binaries. The new options are opt-in. Test them individually and remove them before downgrading. Mixed-version mining and real-data rollback are not yet certified. See the [isolated VPS pilot](doc/vmesh-v032-vps-pilot.md).
 
 Upgrades from v0.3.0 preserve the network, blockchain data and wallet format: stop the daemon cleanly, **back up wallet(s) and configuration**, verify the downloaded archive and replace only the intended binaries. Do not overwrite or delete wallet or chainstate directories.
 
@@ -203,6 +223,16 @@ A full historical walkthrough of desktop/mobile wallet functionality, token and 
 
 ## Security
 
+Optional v0.3.2 settings (examples, not defaults):
+
+~~~ini
+vmeshinboundperip=8
+vmeshinboundpergroup=0
+vmeshrpcrate=100
+~~~
+
+All three options default to `0`. RPC limits apply after authentication and charge each batch entry. Network-group caps may affect shared networks; ASMap is optional and requires a supported embedded map or an explicit map file. These controls do not prevent volumetric DDoS, eclipse or majority-hashrate attacks on their own. Monitor `VMESH deep reorg:` in debug logs; a warning is not evidence of a double spend.
+
 - **Never expose authenticated VMESH RPC to the public Internet.** Use loopback or a trusted private network, least-privilege credentials and RPC whitelists where appropriate.
 - Never share wallet passwords, RPC cookies, recovery phrases, private keys, WIFs or decrypted backups.
 - `createauxblock` accepts a payout address. Restrict this RPC to authorized pool coordinators to prevent redirecting potential block rewards.
@@ -213,7 +243,10 @@ A full historical walkthrough of desktop/mobile wallet functionality, token and 
 
 | Resource | Link |
 | --- | --- |
-| v0.3.1 release notes | [Release notes](doc/release-notes/release-notes-v0.3.1.md) |
+| v0.3.2 release notes | [Security & Network Hardening](doc/release-notes/release-notes-v0.3.2.md) |
+| v0.3.1 release notes | [Native AuxPoW RPCs](doc/release-notes/release-notes-v0.3.1.md) |
+| Changelog | [Version history](CHANGELOG.md) |
+| Operator pilot | [Upgrade and rollback](doc/vmesh-v032-vps-pilot.md) |
 | Native merged mining / AuxPoW | [RPC integration reference](doc/native-auxpow-rpc.md) |
 | Consensus / parameters | [Mainnet](doc/mainnet.md) · [Testnet](doc/testnet.md) |
 | Core releases and checksums | [GitHub Releases](https://github.com/ati1993de/vargamesh-core/releases) |

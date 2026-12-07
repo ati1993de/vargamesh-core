@@ -20,7 +20,7 @@
 ### Compatibility
 - No intended consensus, proof-of-work, chain ID, wallet or database-format changes.
 - New options default to disabled. Review [network hardening](doc/vmesh-network-hardening.md) and [release notes](doc/release-notes/release-notes-v0.3.2.md).
-- Full mixed-version mining and downgrade verification remains a release prerequisite.
+- Full mixed-version mining and downgrade verification remains a release prerequisite. See the [VPS pilot](doc/vmesh-v032-vps-pilot.md).
 
 ## 0.1.0 — Initial VargaMesh Mainnet
 

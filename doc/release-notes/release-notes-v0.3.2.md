@@ -32,6 +32,6 @@ No database-format change is intended; actual downgrade and mixed-version mining
 
 ## Platform packages
 
-Expected assets: Linux x86_64, Windows x86_64, macOS Intel x86_64 and Apple Silicon arm64. Verify published SHA256SUMS and SHA256SUMS-macOS against downloads. Do not treat absent assets or checksums as verified.
+All four expected platform archives and both checksum manifests are present in the draft for source commit 0c3f6652b9a82ab937df2f0ccf9cb839bdfd1605. The public release and live operator pilot are pending. See the [verification record](../release-checklist-v0.3.2.md) and [VPS pilot](../vmesh-v032-vps-pilot.md). Verify published SHA256SUMS and SHA256SUMS-macOS against downloads. Do not treat absent assets or checksums as verified.
 Docker packaging is not included in this release workflow; existing Docker versions remain unchanged.
 See the [release checklist](../release-checklist-v0.3.2.md) and [changelog](../../CHANGELOG.md).
