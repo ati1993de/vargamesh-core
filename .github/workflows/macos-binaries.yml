@@ -6,7 +6,7 @@ on:
       tag:
         description: Existing or planned VargaMesh Core release tag
         required: true
-        default: v0.3.1
+        default: v0.3.2
         type: string
       commit:
         description: Exact commit SHA to build
@@ -313,9 +313,9 @@ jobs:
           ARM64="artifacts/vargamesh-core-${VERSION}-macos-arm64.tar.gz"
           test -s "$X64"
           test -s "$ARM64"
-          git fetch --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
-          test "$(git rev-list -n1 "$RELEASE_TAG")" = "$RELEASE_COMMIT"
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+          # Drafts may not have a tag until published; verify the exact target.
+          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)" = "$RELEASE_COMMIT"
           (cd artifacts && sha256sum "vargamesh-core-${VERSION}-macos-x86_64.tar.gz" "vargamesh-core-${VERSION}-macos-arm64.tar.gz" > SHA256SUMS-macOS)
           cat artifacts/SHA256SUMS-macOS
 
@@ -330,16 +330,18 @@ jobs:
             "artifacts/vargamesh-core-${VERSION}-macos-x86_64.tar.gz" \
             "artifacts/vargamesh-core-${VERSION}-macos-arm64.tar.gz" \
             "artifacts/SHA256SUMS-macOS" \
-            --repo "$GITHUB_REPOSITORY" \
-            --clobber
+            --repo "$GITHUB_REPOSITORY"
 
-      - name: Verify published assets
+      - name: Verify all four draft platform assets and checksums
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euxo pipefail
-          gh release view "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --json tagName,url,assets \
-            --jq '{tag:.tagName,url:.url,assets:[.assets[].name]}'
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > asset-names.txt
+          VERSION="${RELEASE_TAG#v}"
+          for asset in "vargamesh-core-${VERSION}-linux-x86_64.tar.gz" "vargamesh-core-${VERSION}-windows-x86_64.zip" "vargamesh-core-${VERSION}-macos-x86_64.tar.gz" "vargamesh-core-${VERSION}-macos-arm64.tar.gz" SHA256SUMS SHA256SUMS-macOS; do
+            grep -Fxq "$asset" asset-names.txt
+          done
+          cat asset-names.txt
+          echo "Draft complete; operator pilot and explicit publication remain required."

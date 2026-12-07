@@ -1789,8 +1789,8 @@ void CConnman::CreateNodeFromAcceptedSocket(std::unique_ptr<Sock>&& sock,
             nInbound++;
             if (!limit_inbound || pnode->fDisconnect ||
                 NetPermissions::HasFlag(pnode->m_permission_flags, NetPermissionFlags::NoBan) ||
-                (pnode->ConnectedThroughNetwork() != NET_IPV4 &&
-                 pnode->ConnectedThroughNetwork() != NET_IPV6)) continue;
+                pnode->m_inbound_onion ||
+                (!pnode->addr.IsIPv4() && !pnode->addr.IsIPv6())) continue;
             if (static_cast<const CNetAddr&>(pnode->addr) == static_cast<const CNetAddr&>(addr)) ++same_ip;
             if (pnode->nKeyedNetGroup == group) ++same_group;
         }

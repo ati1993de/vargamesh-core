@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag to create after all builds pass
         required: true
-        default: v0.3.1
+        default: v0.3.2
         type: string
       commit:
         description: Exact release commit SHA to build
@@ -44,13 +44,13 @@ jobs:
         run: |
           set -euxo pipefail
           test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
-          test "$RELEASE_TAG" = "v0.3.1"
+          test "$RELEASE_TAG" = "v0.3.2"
           git fetch --no-tags origin main
           test "$(git rev-parse FETCH_HEAD)" = "$RELEASE_COMMIT"
 
           grep -q 'set(CLIENT_VERSION_MAJOR 0)' CMakeLists.txt
           grep -q 'set(CLIENT_VERSION_MINOR 3)' CMakeLists.txt
-          grep -q 'set(CLIENT_VERSION_BUILD 1)' CMakeLists.txt
+          grep -q 'set(CLIENT_VERSION_BUILD 2)' CMakeLists.txt
           grep -q 'set(CLIENT_VERSION_IS_RELEASE "true")' CMakeLists.txt
 
           test -f doc/testnet.md
@@ -59,6 +59,17 @@ jobs:
           grep -q '22094' doc/testnet.md
           grep -q '39666' doc/testnet.md
           grep -q '39667' doc/testnet.md
+
+      - name: Require exact-commit main CI and security gates
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for workflow in vargamesh-ci.yml vmesh-release-gates.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$RELEASE_COMMIT&per_page=100" \
+              --jq '.workflow_runs | map(select(.head_sha == env.RELEASE_COMMIT and .status == "completed")) | first | .conclusion' | grep -qx success
+          done
 
       - name: Install Linux build prerequisites
         shell: bash
@@ -154,7 +165,7 @@ jobs:
           cp -a README.md "$ROOT/" 2>/dev/null || cp -a README "$ROOT/" 2>/dev/null || true
           cp -a doc/testnet.md "$ROOT/TESTNET.md"
           cp -a doc/exchange-integration.md "$ROOT/EXCHANGE-INTEGRATION.md"
-          cp -a doc/release-notes/release-notes-v0.3.1.md "$ROOT/RELEASE-NOTES.md"
+          cp -a doc/release-notes/release-notes-v0.3.2.md "$ROOT/RELEASE-NOTES.md"
 
           for exe in "$ROOT"/bin/*; do
             "$exe" --version
@@ -266,13 +277,13 @@ jobs:
         run: |
           set -euxo pipefail
           test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
-          test "$RELEASE_TAG" = "v0.3.1"
+          test "$RELEASE_TAG" = "v0.3.2"
           git fetch --no-tags origin main
           test "$(git rev-parse FETCH_HEAD)" = "$RELEASE_COMMIT"
 
           grep -q 'set(CLIENT_VERSION_MAJOR 0)' CMakeLists.txt
           grep -q 'set(CLIENT_VERSION_MINOR 3)' CMakeLists.txt
-          grep -q 'set(CLIENT_VERSION_BUILD 1)' CMakeLists.txt
+          grep -q 'set(CLIENT_VERSION_BUILD 2)' CMakeLists.txt
           grep -q 'set(CLIENT_VERSION_IS_RELEASE "true")' CMakeLists.txt
           test -f doc/testnet.md
 
@@ -430,7 +441,7 @@ jobs:
           cp -a README.md "$ROOT/" 2>/dev/null || cp -a README "$ROOT/" 2>/dev/null || true
           cp -a doc/testnet.md "$ROOT/TESTNET.md"
           cp -a doc/exchange-integration.md "$ROOT/EXCHANGE-INTEGRATION.md"
-          cp -a doc/release-notes/release-notes-v0.3.1.md "$ROOT/RELEASE-NOTES.md"
+          cp -a doc/release-notes/release-notes-v0.3.2.md "$ROOT/RELEASE-NOTES.md"
 
           echo "===== WINDOWS PE FILES ====="
           file "$ROOT"/bin/*.exe
@@ -679,7 +690,7 @@ jobs:
 
 
   publish:
-    name: Publish v0.3.1 only after every test passed
+    name: Prepare v0.3.2 draft after Linux and Windows verification
     needs: [linux, windows_build, windows_smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -729,6 +740,17 @@ jobs:
             cat SHA256SUMS
           )
 
+      - name: Require exact-commit main CI and security gates
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for workflow in vargamesh-ci.yml vmesh-release-gates.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$RELEASE_COMMIT&per_page=100" \
+              --jq '.workflow_runs | map(select(.head_sha == env.RELEASE_COMMIT and .status == "completed")) | first | .conclusion' | grep -qx success
+          done
+
       - name: Ensure tag/release do not already exist
         shell: bash
         env:
@@ -751,7 +773,7 @@ jobs:
             exit 1
           fi
 
-      - name: Create tag and GitHub Release atomically after successful builds
+      - name: Create draft release after successful builds
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -767,8 +789,8 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$RELEASE_COMMIT" \
             --title "VargaMesh Core ${RELEASE_TAG}" \
-            --notes-file doc/release-notes/release-notes-v0.3.1.md \
-            --latest
+            --notes-file doc/release-notes/release-notes-v0.3.2.md \
+            --draft
 
       - name: Queue macOS Intel and Apple Silicon release builds
         shell: bash
@@ -783,7 +805,7 @@ jobs:
             --field commit="$RELEASE_COMMIT" \
             --field publish=true
 
-      - name: Final release verification
+      - name: Verify draft release (macOS and operator pilot remain pending)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

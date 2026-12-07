@@ -42,7 +42,10 @@ jobs:
           fi
           grep -qx 'set(CLIENT_VERSION_MAJOR 0)' CMakeLists.txt
           grep -qx 'set(CLIENT_VERSION_MINOR 3)' CMakeLists.txt
-          grep -qx 'set(CLIENT_VERSION_BUILD 1)' CMakeLists.txt
+          if ! grep -qx 'set(CLIENT_VERSION_BUILD 1)' CMakeLists.txt; then
+            echo "Skipping legacy v0.3.1 coordinator on a different Core version."
+            exit 0
+          fi
           grep -qx 'set(CLIENT_VERSION_IS_RELEASE "true")' CMakeLists.txt
 
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vargamesh-ci.yml/runs?branch=main&per_page=50" > ci.json
