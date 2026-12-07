@@ -51,6 +51,14 @@ class VMeshAuxpowRpcTest(BitcoinTestFramework):
             node.submitauxblock, "00" * 32, "00",
         )
 
+        self.log.info("Oversized proof is rejected before deserialization on both RPCs")
+        oversized = "00" * (128 * 1024 + 1)
+        for submit in (node.submitauxblock, node.getauxblock):
+            assert_raises_rpc_error(
+                -8, "AuxPoW proof exceeds the RPC size limit",
+                submit, "00" * 32, oversized,
+            )
+
         self.log.info("Legacy getauxblock correctly honors configured payout address")
         self.restart_node(0, extra_args=[f"-auxpowaddress={payout}"])
         assert_raises_rpc_error(
