@@ -27,6 +27,7 @@
 #include <node/warnings.h>
 #include <policy/ephemeral_policy.h>
 #include <pow.h>
+#include <rpc/auxpow_template_cache.h>
 #include <rpc/blockchain.h>
 #include <rpc/mining.h>
 #include <rpc/server.h>
@@ -1468,36 +1469,10 @@ static RPCHelpMan checkvmeshauxpow()
  * witness commitment. Miners only supply the parent-chain CAuxPow proof.
  */
 namespace {
-constexpr int64_t AUXPOW_TEMPLATE_LIFETIME{15 * 60};
-constexpr size_t AUXPOW_TEMPLATE_LIMIT{128};
 constexpr size_t AUXPOW_PROOF_MAX_BYTES{128 * 1024};
 
-struct CachedAuxpowTemplate {
-    CBlock block;
-    int64_t created;
-};
-
 std::mutex g_auxpow_template_mutex;
-std::map<uint256, CachedAuxpowTemplate> g_auxpow_templates;
-
-void PruneAuxpowTemplates(const uint256& active_tip, int64_t now)
-{
-    for (auto it = g_auxpow_templates.begin(); it != g_auxpow_templates.end();) {
-        if (it->second.block.hashPrevBlock != active_tip ||
-            now - it->second.created >= AUXPOW_TEMPLATE_LIFETIME) {
-            it = g_auxpow_templates.erase(it);
-        } else {
-            ++it;
-        }
-    }
-    while (g_auxpow_templates.size() >= AUXPOW_TEMPLATE_LIMIT) {
-        auto oldest = g_auxpow_templates.begin();
-        for (auto it = g_auxpow_templates.begin(); it != g_auxpow_templates.end(); ++it) {
-            if (it->second.created < oldest->second.created) oldest = it;
-        }
-        g_auxpow_templates.erase(oldest);
-    }
-}
+AuxpowTemplateCache g_auxpow_templates;
 
 void CheckAuxpowMiningReady(const JSONRPCRequest& request)
 {
@@ -1580,11 +1555,20 @@ UniValue CreateAuxpowJob(const JSONRPCRequest& request, const std::string& addre
     }
 
     const uint256 child_hash{block.GetHash()};
+    const size_t template_bytes{GetSerializeSize(TX_WITH_WITNESS(block))};
     {
+        // Use the same lock order as submission. Recheck the tip before
+        // pruning or inserting, so a stale creator cannot purge fresh jobs.
+        LOCK(cs_main);
+        const CBlockIndex* tip = chainman.ActiveChain().Tip();
+        if (!tip || tip->GetBlockHash() != tip_hash) {
+            throw JSONRPCError(RPC_VERIFY_ERROR, "Chain tip changed during template creation; retry");
+        }
         std::lock_guard<std::mutex> lock(g_auxpow_template_mutex);
-        PruneAuxpowTemplates(tip_hash, GetTime());
-        g_auxpow_templates.insert_or_assign(
-            child_hash, CachedAuxpowTemplate{block, GetTime()});
+        if (!g_auxpow_templates.Store(child_hash, block, tip_hash,
+                                      SteadyClock::now(), template_bytes)) {
+            throw JSONRPCError(RPC_VERIFY_ERROR, "AuxPoW template exceeds cache budget");
+        }
     }
 
     const arith_uint256 target = arith_uint256().SetCompact(block.nBits);
@@ -1633,12 +1617,12 @@ UniValue SubmitAuxpowJob(const JSONRPCRequest& request,
         const CBlockIndex* tip = chainman.ActiveChain().Tip();
         if (!tip) throw JSONRPCError(RPC_VERIFY_ERROR, "No active chain tip");
         std::lock_guard<std::mutex> cache_lock(g_auxpow_template_mutex);
-        PruneAuxpowTemplates(tip->GetBlockHash(), GetTime());
-        const auto it{g_auxpow_templates.find(child_hash)};
-        if (it == g_auxpow_templates.end()) {
+        const CBlock* cached{g_auxpow_templates.Find(
+            child_hash, tip->GetBlockHash(), SteadyClock::now())};
+        if (!cached) {
             throw JSONRPCError(RPC_INVALID_PARAMETER, "Unknown or stale AuxPoW template hash");
         }
-        block = it->second.block;
+        block = *cached;
     }
 
     block.SetAuxpow(std::make_unique<CAuxPow>(std::move(parsed_proof)));
@@ -1671,7 +1655,7 @@ UniValue SubmitAuxpowJob(const JSONRPCRequest& request,
     const bool valid{accepted && sc->found && sc->state.IsValid()};
     if (valid) {
         std::lock_guard<std::mutex> lock(g_auxpow_template_mutex);
-        g_auxpow_templates.erase(child_hash);
+        g_auxpow_templates.Erase(child_hash);
     }
     return valid;
 }

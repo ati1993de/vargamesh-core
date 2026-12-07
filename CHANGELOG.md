@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.2 — Security & Network Hardening (release candidate)
+
+### Security and reliability
+- Bound native AuxPoW RPC template cache by count (128) and serialized size (64 MiB).
+- Separate lookup pruning from insertion eviction; use monotonic 15-minute expiry and recheck active tip under consistent lock ordering.
+- Add optional inbound IP and network-group connection caps; correctly count direct local/private IPv4 and IPv6 peers while preserving NoBan and onion exceptions.
+- Add optional authenticated RPC token buckets per username with batch accounting and HTTP 429 responses.
+- Log completed active-chain reorganizations of at least three blocks after initial sync, without altering chain selection.
+- Preserve existing BIP324, ASMap and upstream peer-management safeguards.
+
+### Testing and packaging
+- Add cache and RPC limiter unit tests, oversized proof and RPC batch tests, inbound admission and deep-reorg functional tests.
+- Retry transient seed probe timeouts and distinguish TCP connection from P2P handshake errors.
+- Address newer Windows CMake directory-directive diagnostics without disabling other developer errors.
+- Update version and platform packaging; prepare a draft release with exact-commit CI/security gates and checksum files.
+- Require Linux, Windows and both macOS architectures plus operator compatibility and rollback checks before public release.
+
+### Compatibility
+- No intended consensus, proof-of-work, chain ID, wallet or database-format changes.
+- New options default to disabled. Review [network hardening](doc/vmesh-network-hardening.md) and [release notes](doc/release-notes/release-notes-v0.3.2.md).
+- Full mixed-version mining and downgrade verification remains a release prerequisite.
+
 ## 0.1.0 — Initial VargaMesh Mainnet
 
 ### Network identity

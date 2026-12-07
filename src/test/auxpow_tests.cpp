@@ -7,6 +7,7 @@
 #include <node/blockstorage.h>
 #include <pow.h>
 #include <primitives/block.h>
+#include <rpc/auxpow_template_cache.h>
 #include <streams.h>
 #include <test/util/setup_common.h>
 #include <validation.h>
@@ -17,6 +18,49 @@
 #include <string>
 
 BOOST_FIXTURE_TEST_SUITE(auxpow_tests, ChainTestingSetup)
+
+BOOST_AUTO_TEST_CASE(auxpow_rpc_cache_limits_and_lookup)
+{
+    AuxpowTemplateCache cache{2, 10};
+    const auto now = AuxpowTemplateCache::Time{};
+    const auto tip = uint256::ONE;
+    CBlock a, b, c;
+    a.hashPrevBlock = b.hashPrevBlock = c.hashPrevBlock = tip;
+    a.nNonce = 1;
+    b.nNonce = 2;
+    c.nNonce = 3;
+    const auto ah = a.GetHash();
+    const auto bh = b.GetHash();
+    const auto ch = c.GetHash();
+
+    BOOST_REQUIRE(cache.Store(ah, a, tip, now, 4));
+    BOOST_REQUIRE(cache.Store(bh, b, tip, now + 1s, 4));
+    BOOST_CHECK(cache.Find(ah, tip, now + 2s));
+    BOOST_CHECK(cache.Find(bh, tip, now + 2s));
+
+    // Replacing an existing entry does not evict the other one.
+    BOOST_REQUIRE(cache.Store(ah, a, tip, now + 3s, 4));
+    BOOST_CHECK(cache.Find(bh, tip, now + 3s));
+    BOOST_REQUIRE(cache.Store(ch, c, tip, now + 4s, 7));
+    BOOST_CHECK(!cache.Find(bh, tip, now + 4s));
+    BOOST_CHECK(!cache.Find(ah, tip, now + 4s));
+    BOOST_CHECK(cache.Find(ch, tip, now + 4s));
+
+    // Oversized entries are not cached and do not evict current work.
+    BOOST_CHECK(!cache.Store(ah, a, tip, now + 5s, 11));
+    BOOST_CHECK(cache.Find(ch, tip, now + 5s));
+    BOOST_CHECK(!cache.Find(ch, tip, now + 4s + 15min));
+
+    BOOST_REQUIRE(cache.Store(ah, a, tip, now + 16min, 4));
+    BOOST_CHECK(!cache.Find(ah, uint256::ZERO, now + 16min));
+    BOOST_CHECK(!cache.Store(bh, b, uint256::ZERO, now + 16min, 4));
+    c.hashPrevBlock = uint256::ZERO;
+    BOOST_REQUIRE(cache.Store(c.GetHash(), c, uint256::ZERO, now + 16min, 10));
+    cache.Erase(c.GetHash());
+    BOOST_CHECK(!cache.Find(c.GetHash(), uint256::ZERO, now + 16min));
+    BOOST_REQUIRE(cache.Store(c.GetHash(), c, uint256::ZERO, now + 16min, 10));
+}
+
 
 static CPureBlockHeader
 MakeVargaMeshChild()

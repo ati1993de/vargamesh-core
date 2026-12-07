@@ -54,6 +54,8 @@ Consensus values in [`src/kernel/chainparams.cpp`](src/kernel/chainparams.cpp) a
 
 ## Get VargaMesh Core
 
+**Upcoming v0.3.2 security update:** [Release notes](doc/release-notes/release-notes-v0.3.2.md), [network hardening](doc/vmesh-network-hardening.md), [rollout checklist](doc/release-checklist-v0.3.2.md). Until the new release is public and all checks are complete, use the existing published release below.
+
 **Official releases:** [github.com/ati1993de/vargamesh-core/releases](https://github.com/ati1993de/vargamesh-core/releases)
 
 | Platform | Release archive |

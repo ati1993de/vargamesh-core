@@ -1777,8 +1777,28 @@ void CConnman::CreateNodeFromAcceptedSocket(std::unique_ptr<Sock>&& sock,
 
     {
         LOCK(m_nodes_mutex);
+        int same_ip{0};
+        int same_group{0};
+        const bool limit_inbound{!inbound_onion &&
+            (addr.IsIPv4() || addr.IsIPv6()) &&
+            !NetPermissions::HasFlag(permission_flags, NetPermissionFlags::NoBan) &&
+            (m_vmesh_inbound_per_ip > 0 || m_vmesh_inbound_per_group > 0)};
+        const uint64_t group{limit_inbound ? CalculateKeyedNetGroup(addr) : uint64_t{0}};
         for (const CNode* pnode : m_nodes) {
-            if (pnode->IsInboundConn()) nInbound++;
+            if (!pnode->IsInboundConn()) continue;
+            nInbound++;
+            if (!limit_inbound || pnode->fDisconnect ||
+                NetPermissions::HasFlag(pnode->m_permission_flags, NetPermissionFlags::NoBan) ||
+                pnode->m_inbound_onion ||
+                (!pnode->addr.IsIPv4() && !pnode->addr.IsIPv6())) continue;
+            if (static_cast<const CNetAddr&>(pnode->addr) == static_cast<const CNetAddr&>(addr)) ++same_ip;
+            if (pnode->nKeyedNetGroup == group) ++same_group;
+        }
+        if (limit_inbound &&
+            ((m_vmesh_inbound_per_ip > 0 && same_ip >= m_vmesh_inbound_per_ip) ||
+             (m_vmesh_inbound_per_group > 0 && same_group >= m_vmesh_inbound_per_group))) {
+            LogDebug(BCLog::NET, "VMESH inbound diversity limit reached; connection dropped\n");
+            return;
         }
     }
 
