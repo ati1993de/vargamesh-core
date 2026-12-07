@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           for workflow in vargamesh-ci.yml vmesh-release-gates.yml; do
             gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$RELEASE_COMMIT&per_page=100" \
-              --jq '.workflow_runs | map(select(.head_sha == env.RELEASE_COMMIT and .status == "completed")) | first | .conclusion' | grep -qx success
+              | jq -e --arg sha "$RELEASE_COMMIT" 'any(.workflow_runs[]; .head_sha == $sha and .event == "push" and .status == "completed" and .conclusion == "success")' >/dev/null
           done
 
       - name: Install Linux build prerequisites
@@ -748,7 +748,7 @@ jobs:
           set -euo pipefail
           for workflow in vargamesh-ci.yml vmesh-release-gates.yml; do
             gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$RELEASE_COMMIT&per_page=100" \
-              --jq '.workflow_runs | map(select(.head_sha == env.RELEASE_COMMIT and .status == "completed")) | first | .conclusion' | grep -qx success
+              | jq -e --arg sha "$RELEASE_COMMIT" 'any(.workflow_runs[]; .head_sha == $sha and .event == "push" and .status == "completed" and .conclusion == "success")' >/dev/null
           done
 
       - name: Ensure tag/release do not already exist
