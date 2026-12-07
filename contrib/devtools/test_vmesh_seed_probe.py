@@ -78,6 +78,38 @@ class SeedProbeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Truncated version"):
                 seed.probe("127.0.0.1", 1.0)
 
+    def test_tcp_timeout_diagnostic(self):
+        with patch.object(seed.socket, "create_connection", side_effect=TimeoutError()):
+            with self.assertRaisesRegex(TimeoutError, "TCP connection timed out"):
+                seed.probe("127.0.0.1", 1.0)
+
+    def test_p2p_timeout_diagnostic(self):
+        fake = FakeSocket(b"")
+        with patch.object(fake, "recv", side_effect=TimeoutError()):
+            with patch.object(seed.socket, "create_connection", return_value=fake):
+                with self.assertRaisesRegex(TimeoutError, "VMESH P2P handshake timed out"):
+                    seed.probe("127.0.0.1", 1.0)
+
+    def test_retry_timeout_then_success(self):
+        with patch.object(seed, "probe", side_effect=[TimeoutError(), {"ok": True}]) as probe:
+            with patch.object(seed.time, "sleep"):
+                result = seed.probe_with_retry("seed.example", 1.0, 3)
+        self.assertEqual(result["attempt"], 2)
+        self.assertEqual(probe.call_count, 2)
+
+    def test_retry_exhausted(self):
+        with patch.object(seed, "probe", side_effect=TimeoutError()) as probe:
+            with patch.object(seed.time, "sleep"):
+                with self.assertRaises(TimeoutError):
+                    seed.probe_with_retry("seed.example", 1.0, 3)
+        self.assertEqual(probe.call_count, 3)
+
+    def test_no_retry_wrong_magic(self):
+        with patch.object(seed, "probe", side_effect=ValueError("Wrong network magic")) as probe:
+            with self.assertRaisesRegex(ValueError, "Wrong network magic"):
+                seed.probe_with_retry("seed.example", 1.0, 3)
+        self.assertEqual(probe.call_count, 1)
+
     def test_reject_unreasonable_port(self):
         with self.assertRaisesRegex(ValueError, "Invalid P2P port"):
             seed.probe("127.0.0.1:0", 1.0)

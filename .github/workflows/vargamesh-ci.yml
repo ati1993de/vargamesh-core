@@ -56,7 +56,7 @@ jobs:
       - name: Probe VMESH fixed seeds (advisory only)
         continue-on-error: true
         run: |
-          python3 contrib/devtools/vmesh_seed_probe.py --timeout 5 \
+          python3 contrib/devtools/vmesh_seed_probe.py --timeout 10 --attempts 3 \
             217.154.93.20:29666 217.217.78.186:29666 \
             31.70.81.5:29666 37.221.211.210:29666 212.132.80.39:29666
 

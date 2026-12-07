@@ -78,44 +78,73 @@ def probe(candidate, timeout):
     host, port = split_host(candidate)
     if not 1 <= port <= 65535:
         raise ValueError("Invalid P2P port")
-    with socket.create_connection((host, port), timeout=timeout) as sock:
+    try:
+        sock = socket.create_connection((host, port), timeout=timeout)
+    except TimeoutError as err:
+        raise TimeoutError("TCP connection timed out") from err
+    with sock:
         sock.settimeout(timeout)
-        sock.sendall(message("version", version_payload()))
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            header = read_exact(sock, 24)
-            if header[:4] != MAGIC:
-                raise ValueError("Wrong network magic (not VMESH mainnet)")
-            command = header[4:16].split(b"\x00", 1)[0].decode("ascii", "replace")
-            size = struct.unpack("<I", header[16:20])[0]
-            if size > MAX_PAYLOAD:
-                raise ValueError("Oversized P2P payload")
-            payload = read_exact(sock, size)
-            if checksum(payload) != header[20:24]:
-                raise ValueError("Invalid P2P checksum")
-            if command == "version":
-                if len(payload) < 4:
-                    raise ValueError("Truncated version payload")
-                version = struct.unpack("<i", payload[:4])[0]
-                if version < 70001:
-                    raise ValueError(f"Unsupported protocol version: {version}")
-                sock.sendall(message("verack"))
-                return {"host": host, "port": port, "ok": True,
-                        "p2p_version": version, "magic": MAGIC.hex()}
-        raise TimeoutError("VMESH version handshake timed out")
+        try:
+            return handshake(sock, host, port, timeout)
+        except TimeoutError as err:
+            raise TimeoutError("VMESH P2P handshake timed out") from err
+
+
+def handshake(sock, host, port, timeout):
+    sock.sendall(message("version", version_payload()))
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        header = read_exact(sock, 24)
+        if header[:4] != MAGIC:
+            raise ValueError("Wrong network magic (not VMESH mainnet)")
+        command = header[4:16].split(b"\x00", 1)[0].decode("ascii", "replace")
+        size = struct.unpack("<I", header[16:20])[0]
+        if size > MAX_PAYLOAD:
+            raise ValueError("Oversized P2P payload")
+        payload = read_exact(sock, size)
+        if checksum(payload) != header[20:24]:
+            raise ValueError("Invalid P2P checksum")
+        if command == "version":
+            if len(payload) < 4:
+                raise ValueError("Truncated version payload")
+            version = struct.unpack("<i", payload[:4])[0]
+            if version < 70001:
+                raise ValueError(f"Unsupported protocol version: {version}")
+            sock.sendall(message("verack"))
+            return {"host": host, "port": port, "ok": True,
+                    "p2p_version": version, "magic": MAGIC.hex()}
+    raise TimeoutError("VMESH version handshake timed out")
+
+
+def probe_with_retry(candidate, timeout, attempts):
+    for attempt in range(1, attempts + 1):
+        try:
+            result = probe(candidate, timeout)
+            result["attempt"] = attempt
+            return result
+        except TimeoutError as err:
+            if attempt == attempts:
+                raise
+            print(f"{candidate}: attempt {attempt}/{attempts}: {err}; retrying",
+                  file=sys.stderr, flush=True)
+            time.sleep(1)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("hosts", nargs="+", help="DNS hosts or IPs, optionally :port")
     parser.add_argument("--timeout", type=float, default=5.0)
+    parser.add_argument("--attempts", type=int, default=1,
+                        help="Retry timeouts only (1-3 attempts)")
     args = parser.parse_args()
+    if not 1 <= args.attempts <= 3:
+        parser.error("attempts must be between 1 and 3")
     if args.timeout <= 0 or args.timeout > 30:
         parser.error("timeout must be greater than 0 and at most 30")
     failures = 0
     for candidate in args.hosts:
         try:
-            result = probe(candidate, args.timeout)
+            result = probe_with_retry(candidate, args.timeout, args.attempts)
         except (OSError, ValueError, TimeoutError, ConnectionError) as err:
             failures += 1
             result = {"host": candidate, "ok": False, "error": str(err)}
