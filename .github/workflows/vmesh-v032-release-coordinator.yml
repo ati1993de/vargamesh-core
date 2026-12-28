@@ -1,4 +1,4 @@
-name: VargaMesh Core v0.3.2 release coordinator
+name: VargaMesh Core v0.3.3 release coordinator
 
 on:
   workflow_run:
@@ -13,7 +13,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: vmesh-core-v0.3.2-release-dispatch
+  group: vmesh-core-v0.3.3-release-dispatch
   cancel-in-progress: false
 
 jobs:
@@ -42,7 +42,7 @@ jobs:
           fi
           grep -qx 'set(CLIENT_VERSION_MAJOR 0)' CMakeLists.txt
           grep -qx 'set(CLIENT_VERSION_MINOR 3)' CMakeLists.txt
-          grep -qx 'set(CLIENT_VERSION_BUILD 2)' CMakeLists.txt
+          grep -qx 'set(CLIENT_VERSION_BUILD 3)' CMakeLists.txt
           grep -qx 'set(CLIENT_VERSION_IS_RELEASE "true")' CMakeLists.txt
 
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vargamesh-ci.yml/runs?branch=main&per_page=50" > ci.json
@@ -65,12 +65,12 @@ jobs:
             exit 0
           fi
 
-          if gh release view v0.3.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "v0.3.2 is already exists (draft or public)."
+          if gh release view v0.3.3 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v0.3.3 already exists (draft or public)."
             exit 0
           fi
-          if git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.3.2 >/dev/null; then
-            echo "v0.3.2 tag exists. Do not overwrite it."
+          if git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.3.3 >/dev/null; then
+            echo "v0.3.3 tag exists. Do not overwrite it."
             exit 0
           fi
 
@@ -90,6 +90,6 @@ jobs:
           gh workflow run release-binaries.yml \
             --repo "$GITHUB_REPOSITORY" \
             --ref main \
-            --field tag=v0.3.2 \
+            --field tag=v0.3.3 \
             --field commit="$COMMIT"
-          echo "Dispatched gated v0.3.2 draft release binaries for $COMMIT"
+          echo "Dispatched gated v0.3.3 draft release binaries for $COMMIT"

@@ -54,6 +54,10 @@ Consensus values in [`src/kernel/chainparams.cpp`](src/kernel/chainparams.cpp) a
 
 ## Get VargaMesh Core
 
+### v0.3.3 — P2P security update
+
+Recommended for networked nodes. Includes the Bitcoin Core #35878 fix for CVE-2026-117348. No hard fork required. See the [upgrade notes](doc/release-notes/release-notes-v0.3.3.md) and [GitHub Releases](https://github.com/ati1993de/vargamesh-core/releases) for packages and checksum files.
+
 ### v0.3.2 — Security & Network Hardening
 
 The four v0.3.2 platform archives and both checksum manifests were built and uploaded to the release draft for tested source commit [`0c3f665`](https://github.com/ati1993de/vargamesh-core/commit/0c3f6652b9a82ab937df2f0ccf9cb839bdfd1605). Main CI, release gates, Linux/Windows packaging, native macOS smoke tests and the six-asset check passed. The macOS workflow's aggregate status reported a startup failure despite successful final jobs; see the [verification record](doc/release-checklist-v0.3.2.md). The live VPS and downgrade tests remain pending.

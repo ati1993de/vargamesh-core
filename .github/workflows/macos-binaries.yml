@@ -6,7 +6,7 @@ on:
       tag:
         description: Existing or planned VargaMesh Core release tag
         required: true
-        default: v0.3.2
+        default: v0.3.3
         type: string
       commit:
         description: Exact commit SHA to build
@@ -344,4 +344,16 @@ jobs:
             grep -Fxq "$asset" asset-names.txt
           done
           cat asset-names.txt
-          echo "Draft complete; operator pilot and explicit publication remain required."
+          test "$(wc -l < asset-names.txt)" -eq 6
+          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)" = "$RELEASE_COMMIT"
+          verify_dir="$(mktemp -d)"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$verify_dir"
+          cd "$verify_dir"
+          for file in vargamesh-core-*; do test -s "$file"; done
+          sha256sum "vargamesh-core-${VERSION}-linux-x86_64.tar.gz" "vargamesh-core-${VERSION}-windows-x86_64.zip" | sort > linux-windows.expected
+          sha256sum "vargamesh-core-${VERSION}-macos-x86_64.tar.gz" "vargamesh-core-${VERSION}-macos-arm64.tar.gz" | sort > macos.expected
+          sort SHA256SUMS | diff -u linux-windows.expected -
+          sort SHA256SUMS-macOS | diff -u macos.expected -
+          cat SHA256SUMS SHA256SUMS-macOS
+          echo "All four downloaded archives match the two manifests. Draft ready for review."
