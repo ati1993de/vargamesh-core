@@ -53,6 +53,9 @@ jobs:
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
 
+      - name: P2P transaction download regression tests
+        run: python3 build/test/functional/test_runner.py --jobs=1 p2p_tx_download.py
+
       - name: Probe VMESH fixed seeds (advisory only)
         continue-on-error: true
         run: |
