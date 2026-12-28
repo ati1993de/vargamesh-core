@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag to create after all builds pass
         required: true
-        default: v0.3.2
+        default: v0.3.3
         type: string
       commit:
         description: Exact release commit SHA to build
@@ -44,13 +44,13 @@ jobs:
         run: |
           set -euxo pipefail
           test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
-          test "$RELEASE_TAG" = "v0.3.2"
+          test "$RELEASE_TAG" = "v0.3.3"
           git fetch --no-tags origin main
           test "$(git rev-parse FETCH_HEAD)" = "$RELEASE_COMMIT"
 
           grep -q 'set(CLIENT_VERSION_MAJOR 0)' CMakeLists.txt
           grep -q 'set(CLIENT_VERSION_MINOR 3)' CMakeLists.txt
-          grep -q 'set(CLIENT_VERSION_BUILD 2)' CMakeLists.txt
+          grep -q 'set(CLIENT_VERSION_BUILD 3)' CMakeLists.txt
           grep -q 'set(CLIENT_VERSION_IS_RELEASE "true")' CMakeLists.txt
 
           test -f doc/testnet.md
@@ -165,7 +165,7 @@ jobs:
           cp -a README.md "$ROOT/" 2>/dev/null || cp -a README "$ROOT/" 2>/dev/null || true
           cp -a doc/testnet.md "$ROOT/TESTNET.md"
           cp -a doc/exchange-integration.md "$ROOT/EXCHANGE-INTEGRATION.md"
-          cp -a doc/release-notes/release-notes-v0.3.2.md "$ROOT/RELEASE-NOTES.md"
+          cp -a doc/release-notes/release-notes-v0.3.3.md "$ROOT/RELEASE-NOTES.md"
 
           for exe in "$ROOT"/bin/*; do
             "$exe" --version
@@ -277,13 +277,13 @@ jobs:
         run: |
           set -euxo pipefail
           test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
-          test "$RELEASE_TAG" = "v0.3.2"
+          test "$RELEASE_TAG" = "v0.3.3"
           git fetch --no-tags origin main
           test "$(git rev-parse FETCH_HEAD)" = "$RELEASE_COMMIT"
 
           grep -q 'set(CLIENT_VERSION_MAJOR 0)' CMakeLists.txt
           grep -q 'set(CLIENT_VERSION_MINOR 3)' CMakeLists.txt
-          grep -q 'set(CLIENT_VERSION_BUILD 2)' CMakeLists.txt
+          grep -q 'set(CLIENT_VERSION_BUILD 3)' CMakeLists.txt
           grep -q 'set(CLIENT_VERSION_IS_RELEASE "true")' CMakeLists.txt
           test -f doc/testnet.md
 
@@ -441,7 +441,7 @@ jobs:
           cp -a README.md "$ROOT/" 2>/dev/null || cp -a README "$ROOT/" 2>/dev/null || true
           cp -a doc/testnet.md "$ROOT/TESTNET.md"
           cp -a doc/exchange-integration.md "$ROOT/EXCHANGE-INTEGRATION.md"
-          cp -a doc/release-notes/release-notes-v0.3.2.md "$ROOT/RELEASE-NOTES.md"
+          cp -a doc/release-notes/release-notes-v0.3.3.md "$ROOT/RELEASE-NOTES.md"
 
           echo "===== WINDOWS PE FILES ====="
           file "$ROOT"/bin/*.exe
@@ -690,7 +690,7 @@ jobs:
 
 
   publish:
-    name: Prepare v0.3.2 draft after Linux and Windows verification
+    name: Prepare v0.3.3 draft after Linux and Windows verification
     needs: [linux, windows_build, windows_smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -789,7 +789,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$RELEASE_COMMIT" \
             --title "VargaMesh Core ${RELEASE_TAG}" \
-            --notes-file doc/release-notes/release-notes-v0.3.2.md \
+            --notes-file doc/release-notes/release-notes-v0.3.3.md \
             --draft
 
       - name: Queue macOS Intel and Apple Silicon release builds

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3 — P2P security update
+
+- Backport Bitcoin Core #35878 (CVE-2026-117348). Deduplicate transaction announcements within each inventory message.
+- Run the P2P transaction download suite in Linux CI and verify downloaded draft archives against both checksum manifests.
+- [Upgrade notes](doc/release-notes/release-notes-v0.3.3.md)
+
 ## 0.3.2 — Security & Network Hardening (release candidate)
 
 ### Security and reliability
